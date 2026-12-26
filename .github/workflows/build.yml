@@ -1,0 +1,39 @@
+name: AT32 firmware
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  firmware:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: ArteryTek/AT32F402_405_Firmware_Library
+          ref: b7892df432e2fded996626a4c9363a7ffba62171
+          path: firmware/at32/lib/artery
+          persist-credentials: false
+      - name: Install ARM compiler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-arm-none-eabi libnewlib-arm-none-eabi cmake ninja-build
+      - name: Build AT32F405CCT7
+        run: |
+          cmake -S firmware/at32 -B build/at32 -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi-gcc.cmake -DCMAKE_BUILD_TYPE=Release
+          ninja -C build/at32
+          arm-none-eabi-size build/at32/delay.elf
+          test -s build/at32/delay.bin
+          test "$(stat -c %s build/at32/delay.bin)" -le 262144
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AT32F405CCT7-firmware
+          if-no-files-found: error
+          path: |
+            build/at32/delay.elf
+            build/at32/delay.bin
