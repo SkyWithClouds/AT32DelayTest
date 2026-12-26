@@ -6,6 +6,7 @@
 #include <zephyr/settings/settings.h>
 #include <zephyr/sys/byteorder.h>
 #include <zephyr/sys/atomic.h>
+#include <ctype.h>
 
 #define HID_SERVICE 0x1812
 #define HID_REPORT 0x2a4d
@@ -18,6 +19,7 @@ static struct k_spinlock cache_lock;
 static struct {
     bt_addr_le_t addr;
     bool named;
+    uint8_t priority;
 } peers[32];
 static unsigned found;
 static struct bt_gatt_discover_params svc, chars, ccc[MAX_INPUTS];
@@ -74,7 +76,8 @@ static bool parse_ad(struct bt_data *ad, void *user)
         break;
     case BT_DATA_NAME_SHORTENED:
     case BT_DATA_NAME_COMPLETE: {
-        unsigned n = MIN(ad->data_len, sizeof a->result.name - 1);
+        size_t n = MIN((size_t)ad->data_len, sizeof a->result.name - 1);
+        while (n && n < ad->data_len && (ad->data[n] & 0xc0) == 0x80) n--;
         memcpy(a->result.name, ad->data, n);
         a->result.name[n] = 0;
         break;
@@ -90,13 +93,27 @@ static void seen(const bt_addr_le_t *addr, int8_t rssi, uint8_t type, struct net
     bt_data_parse(buf, parse_ad, &ad);
     bool named = ad.result.name[0] != 0;
     if (!ad.hogp && !named) return;
+    char lower[sizeof ad.result.name];
+    for (unsigned j=0; j<sizeof lower; j++)
+        lower[j] = tolower((unsigned char)ad.result.name[j]);
+    bool match = strstr(lower,"hitbox") || strstr(lower,"gamepad") ||
+                 strstr(lower,"keyboard") || strstr(lower,"controller") ||
+                 strstr(lower,"stick") || strstr(lower,"8bitdo");
+    uint8_t priority = ad.hogp ? 2 : match ? 1 : 0;
     k_spinlock_key_t key = k_spin_lock(&cache_lock);
     unsigned i = 0;
     while (i < found && bt_addr_le_cmp(addr, &peers[i].addr)) i++;
+    /* Reserve half the cache for HID and controller-like names. */
     bool emit = atomic_get(&scanning) && i < ARRAY_SIZE(peers) &&
-                (i == found || (!peers[i].named && named));
+                (i == found ? (priority || found < 16) :
+                 (!peers[i].named && named) || (named && peers[i].priority < priority));
     if (emit) {
-        if (i == found) found++;
+        if (i == found) {
+            found++;
+            peers[i].priority = priority;
+        }
+        ad.result.priority = MAX(priority, peers[i].priority);
+        peers[i].priority = ad.result.priority;
         peers[i].addr = *addr;
         peers[i].named = named;
     }

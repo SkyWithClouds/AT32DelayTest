@@ -79,12 +79,15 @@ void board_init(void)
     crm_periph_clock_enable(CRM_GPIOC_PERIPH_CLOCK, TRUE);
     gpio_bits_reset(GPIOA, GPIO_PINS_8);
     gpio_bits_set(GPIOA, GPIO_PINS_4);
+    /* The library writes mode before output type. Preload OD while PB2
+     * is still an input so there is no push-pull high against SW4. */
+    configure(GPIOB, GPIO_PINS_2, GPIO_MODE_INPUT, GPIO_OUTPUT_OPEN_DRAIN);
     gpio_bits_set(GPIOB, GPIO_PINS_2 | GPIO_PINS_12);
     gpio_bits_reset(GPIOB, GPIO_PINS_1);
     gpio_bits_set(GPIOC, GPIO_PINS_13);
     configure(GPIOA, GPIO_PINS_0 | GPIO_PINS_9, GPIO_MODE_INPUT, GPIO_OUTPUT_PUSH_PULL);
     configure(GPIOA, GPIO_PINS_4 | GPIO_PINS_8, GPIO_MODE_OUTPUT, GPIO_OUTPUT_PUSH_PULL);
-    configure(GPIOB, GPIO_PINS_2, GPIO_MODE_OUTPUT, GPIO_OUTPUT_OPEN_DRAIN);
+    GPIOB->cfgr_bit.iomc2 = GPIO_MODE_OUTPUT;
     configure(GPIOB, GPIO_PINS_1 | GPIO_PINS_12, GPIO_MODE_OUTPUT, GPIO_OUTPUT_PUSH_PULL);
     configure(GPIOC, GPIO_PINS_13, GPIO_MODE_OUTPUT, GPIO_OUTPUT_PUSH_PULL);
     crm_periph_clock_enable(CRM_TMR2_PERIPH_CLOCK, TRUE);
@@ -114,6 +117,15 @@ void TMR2_GLOBAL_IRQHandler(void)
         released = micros();
         tmr_flag_clear(TMR2, TMR_OVF_FLAG);
     }
+}
+
+uint64_t release_time(void)
+{
+    uint32_t saved = __get_PRIMASK();
+    __disable_irq();
+    uint64_t value = released;
+    __set_PRIMASK(saved);
+    return value;
 }
 
 uint64_t pulse(uint16_t ms, bool sync)

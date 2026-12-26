@@ -3,6 +3,7 @@
 #include <zephyr/drivers/gpio.h>
 #include <zephyr/drivers/spi.h>
 #include <zephyr/sys/atomic.h>
+#include <nrfx.h>
 
 #define USER DT_PATH(zephyr_user)
 static const struct gpio_dt_spec irq = GPIO_DT_SPEC_GET(USER, irq_gpios);
@@ -18,7 +19,7 @@ static struct gpio_callback sync_cb;
 static struct k_spinlock guard;
 static uint32_t trigger, epoch;
 static atomic_t lost;
-static Identity identity = {.chip = CHIP_NRF52840, .version = {FW_MAJOR,0,0}};
+static Identity identity = {.version = {FW_MAJOR,0,0}};
 K_MSGQ_DEFINE(events, sizeof(Frame), 32, 4);
 K_MSGQ_DEFINE(commands, sizeof(Frame), 8, 4);
 K_THREAD_STACK_DEFINE(bus_stack, 2048);
@@ -101,6 +102,7 @@ int main(void)
     gpio_init_callback(&sync_cb, sync_edge, BIT(sync_pin.pin));
     if (gpio_add_callback(sync_pin.port, &sync_cb) ||
         gpio_pin_interrupt_configure_dt(&sync_pin, GPIO_INT_EDGE_RISING)) return -EIO;
+    identity.chip = NRF_FICR->INFO.PART;
     k_thread_create(&bus_thread, bus_stack, K_THREAD_STACK_SIZEOF(bus_stack),
                     serve, NULL, NULL, NULL, K_PRIO_PREEMPT(0), 0, K_NO_WAIT);
     uint8_t mac[6];

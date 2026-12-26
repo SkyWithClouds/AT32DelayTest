@@ -24,7 +24,7 @@ typedef struct {
 extern Port wired;
 extern Radio bt;
 extern volatile bool armed;
-extern volatile uint64_t released;
+uint64_t release_time(void);
 extern bool running, wireless;
 
 void board_init(void);

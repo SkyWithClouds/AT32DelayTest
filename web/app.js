@@ -273,7 +273,7 @@ function receive(msg) {
 function showDevice(d) {
   devices.set(d.mac,d);
   $('devices').replaceChildren();
-  for (const dev of [...devices.values()].sort((a,b)=>b.rssi-a.rssi)) {
+  for (const dev of [...devices.values()].sort((a,b)=>b.priority-a.priority || b.rssi-a.rssi)) {
     const row=document.createElement('div'), name=document.createElement('span'), btn=document.createElement('button');
     name.textContent=(dev.name || 'HID')+'  '+dev.rssi+' dBm\n'+dev.mac;
     row.className='between'; btn.className='quiet'; btn.textContent='连接';

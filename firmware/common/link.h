@@ -29,6 +29,7 @@ typedef struct __attribute__((packed)) {
 typedef struct __attribute__((packed)) {
     uint8_t mac[6];
     int8_t rssi;
+    uint8_t priority;
     char name[32];
 } ScanResult;
 typedef struct __attribute__((packed)) {

@@ -219,6 +219,10 @@ void host_init(void)
     OTG2_GLOBAL->gccfg_bit.pwrdown = TRUE;
     usb_delay_ms(2);
     usbh_init(&hs, USB_HIGH_SPEED_CORE_ID, USB_OTG2_ID, &pad, &app);
+    /* HCCHAR.MC must be nonzero. One transaction per (micro)frame for
+     * ordinary interrupt endpoints. The SDK's hc_open preserves MC. */
+    for (unsigned ch = 0; ch < USB_HOST_CHANNEL_NUM; ch++)
+        USB_CHL(hs.host.usb_reg, ch)->hcchar_bit.mc = 1;
     attach_deadline = 0;
     enabled = true;
     nvic_irq_enable(OTGHS_IRQn, 1, 0);

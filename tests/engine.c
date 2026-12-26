@@ -21,6 +21,7 @@ uint64_t pulse(uint16_t width, bool sync)
     return now;
 }
 void release_key(void) { released=now; }
+uint64_t release_time(void) { return released; }
 void fault(const char *msg) { puts(msg); assert(false); }
 void send_line(const char *fmt, ...)
 {

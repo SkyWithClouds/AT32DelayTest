@@ -138,7 +138,8 @@ static void event(const Frame *f)
         for (char *p=r.name; *p; p++)
             if ((unsigned char)*p < 32 || *p == '"' || *p == '\\') *p = ' ';
         send_line("{\"type\":\"event\",\"name\":\"ble_scan_result\",\"data\":{"
-                  "\"mac\":\"%s\",\"name\":\"%s\",\"rssi\":%d}}", mac, r.name, r.rssi);
+                  "\"mac\":\"%s\",\"name\":\"%s\",\"rssi\":%d,\"priority\":%u}}",
+                  mac, r.name, r.rssi, r.priority);
     } else if (f->op == EVT_BLE_STATE && f->len == sizeof(LinkState)) {
         LinkState s;
         memcpy(&s, f->payload, sizeof s);

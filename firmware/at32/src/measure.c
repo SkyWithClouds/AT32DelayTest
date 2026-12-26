@@ -10,6 +10,7 @@ static uint64_t next, down, up, detected, restored;
 static unsigned count, good, timeouts;
 static uint8_t target;
 static char hex[2*USB_REPORT_CAP+1];
+static char xinput_json[156];
 
 /* One unnumbered full-size USB report and additional small HID report IDs.
  * Keep BLE inputs separated by GATT characteristic, including between tests. */
@@ -100,6 +101,15 @@ static void hex_report(const uint8_t *p, unsigned n)
         hex[2*i+1] = digits[p[i] & 15];
     }
     hex[n*2] = 0;
+    if (!wireless && wired.xinput && n == 20) {
+        /* 00 14, wButtons, two triggers, four signed axes, six reserved bytes */
+        int16_t axes[4];
+        memcpy(axes, p+6, sizeof axes);
+        snprintf(xinput_json, sizeof xinput_json,
+                 ",\"xinput\":{\"buttons\":%u,\"lt\":%u,\"rt\":%u,\"lx\":%d,"
+                 "\"ly\":%d,\"rx\":%d,\"ry\":%d}", p[2] | (p[3]<<8),
+                 p[4], p[5], axes[0], axes[1], axes[2], axes[3]);
+    }
 }
 
 void input_report(bool ble, uint8_t id, const uint8_t *p, unsigned n, uint64_t t, uint32_t stamp)
@@ -110,6 +120,7 @@ void input_report(bool ble, uint8_t id, const uint8_t *p, unsigned n, uint64_t t
     Base *b = find_base(ble, id, n);
     if (!b) return;
     if (!measuring || phase == GAP || !cfg.latency) {
+        if (measuring && phase == ACTIVE && !cfg.latency && !hex[0]) hex_report(p, n);
         memcpy(b->p, p, n);
         b->len = n;
         return;
@@ -123,7 +134,7 @@ void input_report(bool ble, uint8_t id, const uint8_t *p, unsigned n, uint64_t t
     }
     /* TMR2 has priority over USB. Its timestamp remains constant until
      * the next press, even if a report was queued during SPI activity. */
-    if (!up) up = released;
+    if (!up) up = release_time();
     if (detected && !restored && target == id && same && up && t >= up &&
         t >= detected && t-up <= 250000) restored = t;
 }
@@ -230,7 +241,7 @@ void measure_task(void)
     if (phase == GAP) {
         if (now < next) return;
         up = detected = restored = 0;
-        hex[0] = 0;
+        hex[0] = xinput_json[0] = 0;
         phase = ACTIVE;
         if (cfg.manual) {
             down = now;
@@ -241,7 +252,13 @@ void measure_task(void)
         }
         return;
     }
-    if (!up) up = released;
+    if (!up) up = release_time();
+    if (!up && now - down > 250000) {
+        release_key();
+        fault("ERR_TRIGGER_TIMER");
+        stop_test();
+        return;
+    }
     if (!up || now < up) return;
     bool valid = detected && restored;
     if (cfg.latency && !valid) {
@@ -259,8 +276,8 @@ void measure_task(void)
     if (poll.n) decimal(live, 1e6 * poll.n / poll.sum);
     send_line("{\"type\":\"sample\",\"seq\":%u,\"channel\":\"%s\",\"press_us\":%s,"
               "\"release_us\":%s,\"valid\":%s,\"timeout\":%s,\"report_hex\":\"%s\","
-              "\"measured_hz\":%s}", ++count, channel(), a, b, BOOL(valid || !cfg.latency),
-              BOOL(!valid && cfg.latency), hex, live);
+              "\"measured_hz\":%s%s}", ++count, channel(), a, b, BOOL(valid || !cfg.latency),
+              BOOL(!valid && cfg.latency), hex, live, xinput_json);
     if (count == cfg.samples) stop_test();
     else {
         phase = GAP;
