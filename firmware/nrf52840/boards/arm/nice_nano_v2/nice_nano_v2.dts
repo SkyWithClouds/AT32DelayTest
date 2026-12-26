@@ -1,0 +1,31 @@
+/dts-v1/;
+#include <nordic/nrf52840_qiaa.dtsi>
+
+/ {
+    model = "SuperMini nRF52840";
+    compatible = "nice,nano";
+    chosen {
+        zephyr,sram = &sram0;
+        zephyr,flash = &flash0;
+        zephyr,code-partition = &code_partition;
+    };
+};
+
+&gpio0 { status = "okay"; };
+&gpio1 { status = "okay"; };
+&gpiote { status = "okay"; };
+&uicr { gpio-as-nreset; };
+&flash0 {
+    partitions {
+        compatible = "fixed-partitions";
+        #address-cells = <1>;
+        #size-cells = <1>;
+        partition@0 { reg = <0 0x26000>; };
+        code_partition: partition@26000 { reg = <0x26000 0xc6000>; };
+        storage_partition: partition@ec000 {
+            label = "storage";
+            reg = <0xec000 0x8000>;
+        };
+        partition@f4000 { reg = <0xf4000 0xc000>; };
+    };
+};

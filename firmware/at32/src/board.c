@@ -139,7 +139,7 @@ void SysTick_Handler(void)
 {
     static unsigned low;
     micros();
-    if (++ticks == 2000) {
+    if (!armed && ++ticks == 2000) {
         gpio_bits_reset(GPIOA, GPIO_PINS_14);
         configure(GPIOA, GPIO_PINS_14, GPIO_MODE_OUTPUT, GPIO_OUTPUT_PUSH_PULL);
         armed = true;

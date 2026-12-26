@@ -132,7 +132,7 @@ void radio_report(const RadioReport *r)
 {
     if (!r->size || r->size > REPORT_CAP) return;
     uint64_t t = micros();
-    if (running && wireless && phase == ACTIVE) {
+    if (running && wireless && phase == ACTIVE && !cfg.manual) {
         if (r->epoch != bt.epoch) return;
         t = down + r->elapsed;
     }
@@ -232,12 +232,17 @@ void measure_task(void)
         up = detected = restored = 0;
         hex[0] = 0;
         phase = ACTIVE;
-        if (wireless) ++bt.epoch;
-        down = pulse(cfg.width, wireless);
+        if (cfg.manual) {
+            down = now;
+            up = down + 1000u * cfg.width;
+        } else {
+            if (wireless) ++bt.epoch;
+            down = pulse(cfg.width, wireless);
+        }
         return;
     }
     if (!up) up = released;
-    if (!up) return;
+    if (!up || now < up) return;
     bool valid = detected && restored;
     if (cfg.latency && !valid) {
         uint64_t deadline = (detected ? up : down) + 250000;

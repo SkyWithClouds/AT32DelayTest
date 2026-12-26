@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hitbox · 输入延迟实验台</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <div class="brand"><svg viewBox="0 0 42 34" width="40" aria-hidden="true"><path d="M2 24h8V8h12v16h9V8h9" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/></svg>
+    <div><b>Hitbox</b><span>输入延迟实验台</span></div></div>
+  <div class="row"><span class="light" id="portState">串口未连接</span><button id="connect">连接串口</button></div>
+</div></header>
+<main class="wrap">
+  <div class="notice" id="secure">请使用 Chrome / Edge，Web Serial 必须运行在 localhost 或 HTTPS 安全上下文中。直接双击 file:// 无法使用。</div>
+  <section class="device card">
+    <div><small>主控 · CDC 115200</small><b id="model">等待连接</b></div>
+    <div><small>有线 Hitbox</small><b id="wired">—</b></div>
+    <div><small>USB 速度 / 协议</small><b id="protocol">—</b></div>
+    <div><small>端点 bInterval</small><b id="interval">—</b></div>
+    <button class="quiet" id="reset">J1 重新上电</button>
+  </section>
+  <div class="layout">
+    <aside>
+      <section class="card">
+        <h2>测量设置</h2>
+        <fieldset id="settings">
+          <legend>输入通道</legend>
+          <div class="switch">
+            <input type="radio" name="channel" id="usb" checked><label for="usb">有线 Type-C</label>
+            <input type="radio" name="channel" id="ble" disabled><label for="ble" title="请先开启蓝牙功能并通过自检">蓝牙 nRF52840</label>
+          </div>
+          <label for="mode">测试模式</label>
+          <select id="mode"><option value="both">延迟 + 回报率</option><option value="latency">仅延迟</option><option value="polling">仅回报率 · 自动触发</option><option value="manual">仅回报率 · 手动连按</option></select>
+          <div class="pair">
+            <label>测试次数<input id="samples" type="number" min="1" max="1000" value="100" required></label>
+            <label>触发脉宽 · ms<input id="width" type="number" min="1" max="250" value="20" required></label>
+          </div>
+          <label for="low">随机间隔 · ms</label>
+          <div class="range"><input id="low" aria-label="最短间隔" type="number" min="1" max="999" value="45" required><span>至</span>
+            <input id="high" aria-label="最长间隔" type="number" min="2" max="1000" value="95" required></div>
+        </fieldset>
+        <div class="actions"><button id="start">▶　开始测量</button><button id="stop">■　停止测量</button></div>
+        <div class="between"><span id="runState">待机</span><span id="fraction">0 / 100</span></div>
+        <progress id="progress" value="0" max="100"></progress>
+        <p class="hint" id="guide">连接 J2 至电脑，将有线 Hitbox 接入 J1。</p>
+      </section>
+      <section class="card radio">
+        <div class="between"><h2>蓝牙功能</h2><button id="check" class="quiet">开启蓝牙功能</button></div>
+        <p class="warn">测蓝牙 Hitbox 时，除 SW_A / SW_B 外必须额外接 GND 共地线。</p>
+        <div id="diagnosis" aria-live="polite">
+          <div class="between"><span>① 引脚电气检测</span><b id="stage1">待检测</b></div>
+          <div class="between"><span>② SPI 握手 / CRC</span><b id="stage2">待检测</b></div>
+          <div id="identity">蓝牙已锁定，请先执行硬件自检。</div>
+        </div>
+        <div class="pair"><button id="scan" class="quiet">扫描设备</button><button id="disconnect" class="quiet">断开蓝牙</button></div>
+        <p id="bleState"></p><div id="devices"></div>
+      </section>
+    </aside>
+    <article>
+      <section class="card results">
+        <div class="between"><h2>测量结果</h2><div class="row">
+          <button class="quiet" id="csv">↓ CSV</button><button class="quiet" id="json">↓ JSON</button>
+        </div></div>
+        <div class="metrics">
+          <div><small>平均按下 <em>ms</em></small><strong id="pressMean">—</strong></div>
+          <div><small>平均松开 <em>ms</em></small><strong id="releaseMean">—</strong></div>
+          <div><small>实测回报率 <em>Hz</em></small><strong id="rate">—</strong><small id="theory">端点理论上限 —</small></div>
+          <div><small>超时 <em>次</em></small><strong id="missed">—</strong><small id="valid">有效样本 —</small></div>
+        </div>
+        <div class="tablewrap"><table>
+          <thead><tr><th>延迟 · ms</th><th>最小</th><th>平均</th><th>中位数</th><th>P95</th><th>P99</th><th>最大</th><th>标准差</th></tr></thead>
+          <tbody id="stats"></tbody>
+        </table></div>
+        <div id="pollHint" class="hint">实测仅统计活跃报文，忽略超过 20 ms 的间隔。可手动连续按键。</div>
+      </section>
+      <section class="card chart">
+        <div class="between"><h2>逐次延迟 <small>ms</small></h2><div class="key"><i>按下</i><i>松开</i></div></div>
+        <canvas id="trend" aria-label="按下与松开延迟折线图"></canvas><output id="tip"></output>
+      </section>
+      <section class="card chart">
+        <div class="between"><h2>延迟分布 <small>次</small></h2><div class="key"><i>按下</i><i>松开</i></div></div>
+        <canvas id="dist" aria-label="延迟分布直方图"></canvas>
+      </section>
+    </article>
+  </div>
+  <details class="card"><summary>通信日志 · NDJSON</summary><pre id="logs"></pre></details>
+  <footer>AT32F405 · nRF52840　/　仅适用 0 ~ 3.3 V 非隔离按键矩阵，禁止接入 5 V。</footer>
+</main>
+<div role="alert" id="toast" hidden></div>
+</body>
+</html>

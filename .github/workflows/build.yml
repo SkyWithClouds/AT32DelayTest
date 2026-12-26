@@ -19,6 +19,12 @@ jobs:
           ref: b7892df432e2fded996626a4c9363a7ffba62171
           path: firmware/at32/lib/artery
           persist-credentials: false
+      - name: Exercise descriptors, SPI frame integrity and measurement timing
+        run: |
+          gcc -std=c11 -Wall -Wextra -Werror -Ifirmware/at32/include -Ifirmware/common \
+            tests/engine.c firmware/at32/src/measure.c firmware/at32/src/input_pipe.c -lm -o /tmp/test-engine
+          /tmp/test-engine
+          node --check web/app.js
       - name: Install ARM compiler
         run: |
           sudo apt-get update
@@ -30,6 +36,8 @@ jobs:
           arm-none-eabi-size build/at32/delay.elf
           test -s build/at32/delay.bin
           test "$(stat -c %s build/at32/delay.bin)" -le 262144
+          python3 tests/check_image.py build/at32/delay.bin
+          cp firmware/at32/lib/Artery-LICENSE.md build/at32/
       - uses: actions/upload-artifact@v4
         with:
           name: AT32F405CCT7-firmware
@@ -37,3 +45,4 @@ jobs:
           path: |
             build/at32/delay.elf
             build/at32/delay.bin
+            build/at32/Artery-LICENSE.md

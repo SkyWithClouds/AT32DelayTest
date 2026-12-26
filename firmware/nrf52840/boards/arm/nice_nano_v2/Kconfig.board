@@ -1,0 +1,3 @@
+config BOARD_NICE_NANO_V2
+    bool "SuperMini nRF52840 (nice!nano v2 pinout)"
+    depends on SOC_NRF52840_QIAA

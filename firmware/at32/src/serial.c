@@ -148,7 +148,11 @@ static const char *begin(void)
     if ((!ble && strcmp(ch, "wired")) || n<1 || n>MAX_SAMPLES || w<1 || w>250 ||
         a<1 || b<=a || b>1000 || (strcmp(mode,"latency") && strcmp(mode,"polling") &&
         strcmp(mode,"both"))) return "ERR_PARAMS";
-    Settings cfg = {ble, strcmp(mode,"latency") != 0, strcmp(mode,"polling") != 0, n,w,a,b};
+    bool manual = !strcmp(str("trigger"),"manual");
+    if ((manual && strcmp(mode,"polling")) ||
+        (!manual && lookup("trigger") >= 0 && strcmp(str("trigger"),"auto"))) return "ERR_PARAMS";
+    Settings cfg = {ble, strcmp(mode,"latency") != 0, strcmp(mode,"polling") != 0,
+                    manual, n,w,a,b};
     return start_test(cfg);
 }
 

@@ -17,7 +17,7 @@ typedef struct {
     uint32_t epoch;
 } Radio;
 typedef struct {
-    bool wireless, polling, latency;
+    bool wireless, polling, latency, manual;
     uint16_t samples, width, gap_min, gap_max;
 } Settings;
 

@@ -20,7 +20,7 @@ foreach(unit usb_core usbh_core usbh_ctrl usbh_int usbd_core usbd_int usbd_sdr)
     target_sources(artery PRIVATE ${usb}/src/${unit}.c)
 endforeach()
 add_executable(delay.elf startup/startup_at32f402_405.s
-    src/main.c src/board.c src/host.c src/serial.c src/measure.c src/radio.c src/spi_bus.c)
+    src/main.c src/board.c src/host.c src/input_pipe.c src/serial.c src/measure.c src/radio.c src/spi_bus.c)
 target_compile_options(delay.elf PRIVATE $<$<COMPILE_LANGUAGE:C>:-Wall;-Wextra;-Werror>)
 target_link_libraries(delay.elf PRIVATE artery m)
 target_link_options(delay.elf PRIVATE ${arch} -T${ld} --specs=nano.specs --specs=nosys.specs
